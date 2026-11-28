@@ -23,6 +23,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: 19,
+    date: "2026-11-28",
+    title: "Calibration runs with test ids",
+    commits: ["saturn-uploader 465da23", "feat/elegoo-printer-plugin: calibration test ids and a record option"],
+    lines: [
+      "A calibration run is a test: T01, T02, and so on. Each piece prints its test id and zone, such as T01 Z3.",
+      "New calibration gives each of the 8 zones its own exposure. Zone 1 is the highest; each next zone must be lower. The form starts with the T01 spacing.",
+      "The suffix is now a note on the run. It is not printed.",
+      "New calibration can record a file that is already sliced: pick it from the library or give its path. The run is ready at once.",
+    ],
+  },
+  {
     version: 18,
     date: "2026-11-28",
     title: "The dev build shows no printer Live Activity",

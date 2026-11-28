@@ -102,7 +102,10 @@ export const FieldsReply = Schema.Struct({
   fields: Schema.Array(Field),
   printer: Schema.String,
   zoneCount: Schema.Number,
-  defaults: Schema.Struct({ startSeconds: Schema.Number, stepSeconds: Schema.Number, count: Schema.Number }),
+  /** The exposures the form starts with, zone 1 first (the relay's T01 spacing). */
+  defaultExposures: Schema.Array(Schema.Number),
+  /** The id the next run gets: "T02". The labels preview with it. */
+  nextRunId: Schema.String,
 });
 export type FieldsReply = typeof FieldsReply.Type;
 
@@ -122,13 +125,22 @@ export const calibrationRunRoute = (id: string): CatalogRoute<CalibrationRun> =>
 /** The relay is still making the file: ask again soon. */
 export const calibrationBusy = (run: CalibrationRun): boolean => run.stage === "generating";
 
-/** `count` exposures from `start` down by `step`, rounded to 0.01 s: the same rule as the relay's. */
-export const exposuresOf = (startSeconds: number, stepSeconds: number, count: number): ReadonlyArray<number> =>
-  Array.from({ length: count }, (_, index) => Math.round((startSeconds - index * stepSeconds) * 100) / 100);
+/** The text printed on a zone's piece: "T01 Z3" (the relay's rule). The exposure lives in the run. */
+export const labelOf = (runId: string, zone: number): string => `${runId} Z${zone}`;
 
-/** The text printed on a zone's piece: "Z1 2.40s SS" (the relay's rule). */
-export const labelOf = (zone: number, exposureSeconds: number, suffix: string): string =>
-  `Z${zone} ${exposureSeconds.toFixed(2)}s${suffix.trim() === "" ? "" : ` ${suffix.trim()}`}`;
+/**
+ * Why `exposures` cannot be a run's zones, or `undefined`. The printer's test
+ * runs high to low, so zone 1 is the highest and each next zone is lower.
+ * The same rule as the relay's: it refuses a list that does not go down.
+ */
+export const exposuresProblem = (exposures: ReadonlyArray<number>): string | undefined =>
+  exposures.length === 0
+    ? "Give at least one zone an exposure"
+    : exposures.some((seconds) => !Number.isFinite(seconds) || seconds <= 0)
+      ? "Every exposure must be a number above 0 s"
+      : exposures.some((seconds, index) => index > 0 && !(seconds < (exposures[index - 1] ?? 0)))
+        ? "Zone 1 takes the highest exposure; every next zone must be lower"
+        : undefined;
 
 /** A mix's components as "85 % Sunlu 14K Standard · 15 % Siraya Tech Tenacious". */
 export const mixLine = (mix: Mix, resins: ReadonlyArray<Resin>): string =>
@@ -161,8 +173,22 @@ export const addResin = (relayBase: string, resin: { readonly brand: string; rea
 export const addMix = (relayBase: string, mix: { readonly name: string; readonly notes: string; readonly components: ReadonlyArray<MixComponent> }): Promise<Mix> =>
   write(relayBase, "/api/resin/calibration/mixes", "POST", mix, Mix);
 
-/** Starts a run: the relay's generator makes the file. Resolves with the run in its `generating` stage. */
-export const startCalibration = (relayBase: string, request: { readonly mixId: string; readonly exposures: ReadonlyArray<number>; readonly suffix: string }): Promise<CalibrationRun> =>
+/** What a new run needs. `exposures` go zone 1 first, high to low. */
+export interface NewCalibration {
+  readonly mixId: string;
+  readonly exposures: ReadonlyArray<number>;
+  /** A note on the run; it is not printed. */
+  readonly suffix?: string;
+  /** A file that is already sliced: its `/server/…` library path. The run is `ready` at once; the generator does not run. */
+  readonly filePath?: string;
+}
+
+/**
+ * Adds a run under the next test id. Without `filePath` the relay's generator
+ * makes the file and the run comes back `generating` (202). With `filePath`
+ * the relay records the file and the run comes back `ready` (201).
+ */
+export const startCalibration = (relayBase: string, request: NewCalibration): Promise<CalibrationRun> =>
   write(relayBase, "/api/resin/calibration/runs", "POST", request, CalibrationRun);
 
 const UploadStarted = Schema.Struct({ id: Schema.String });

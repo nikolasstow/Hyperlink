@@ -1,10 +1,12 @@
 /**
- * New calibration: a walk-through in three steps. Choose the resin or mix,
- * choose the zone exposures (start, step, count), give the label suffix,
- * then generate. The labels that will be printed show before the button.
+ * New calibration: a walk-through in four steps. Choose the resin or mix,
+ * give each zone its exposure (zone 1 the highest, each next zone lower),
+ * add a note, then choose the file: the relay's generator makes it, or the
+ * run records a file that is already sliced. The labels that will be printed
+ * ("T02 Z1" …) show before the button.
  *
- * The relay starts its generator and the page opens the run, where its
- * progress shows.
+ * The page opens the run. A generated file shows its progress there; a
+ * recorded file is ready at once.
  *
  * @internal
  */
@@ -14,13 +16,24 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { markTap } from "../perfMonitor";
 import type { RootStackParamList } from "../RootNavigator";
 import { useScreenBackground, useTextColors } from "../theme";
-import { calibrationRunsRoute, exposuresOf, fieldsRoute, labelOf, type Mix, mixLine, mixesRoute, resinsRoute, startCalibration } from "./calibrationApi";
+import { calibrationRunsRoute, exposuresProblem, fieldsRoute, labelOf, type Mix, mixLine, mixesRoute, resinsRoute, startCalibration } from "./calibrationApi";
 import { Choices, Input } from "./CalibrationParts";
-import { loadCatalog, useCatalog } from "./resinApi";
+import { libraryRoute, loadCatalog, useCatalog } from "./resinApi";
 import { relayBaseOf } from "./sdcp";
-import { Button, Card, Note, Row } from "./ui";
+import { Button, Card, Note } from "./ui";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ServerResinCalibrationNew">;
+
+/** Where the run's file comes from. */
+type FileSource = "generate" | "record";
+
+/** The exposures the form starts with until the relay's arrive: the relay's T01 spacing. */
+const FIRST_GUESS: ReadonlyArray<number> = [2.25, 2.05, 1.9, 1.8, 1.7, 1.6, 1.5, 1.3];
+
+/** The id the labels preview with until the relay's arrives. */
+const FIRST_RUN_ID = "T??";
+
+const asText = (exposures: ReadonlyArray<number>): ReadonlyArray<string> => exposures.map((seconds) => seconds.toFixed(2));
 
 /** One step of the walk-through: a card with its number and title. */
 const Step = (props: { readonly n: number; readonly title: string; readonly children: React.ReactNode }): React.ReactElement => <Card title={`Step ${props.n} · ${props.title}`}>{props.children}</Card>;
@@ -33,50 +46,57 @@ export const CalibrationNewScreen = (props: Props): React.ReactElement => {
   const resins = useCatalog(relayBase, resinsRoute);
   const mixes = useCatalog(relayBase, mixesRoute);
   const fields = useCatalog(relayBase, fieldsRoute);
-  const defaults = fields.value?.defaults;
-  const zoneCount = fields.value?.zoneCount ?? 8;
+  const library = useCatalog(relayBase, libraryRoute);
+  const defaultExposures = fields.value?.defaultExposures;
+  const runId = fields.value?.nextRunId ?? FIRST_RUN_ID;
   const [mixId, setMixId] = React.useState<string | undefined>(undefined);
-  const [start, setStart] = React.useState("2.40");
-  const [step, setStep] = React.useState("0.15");
-  const [count, setCount] = React.useState("8");
+  const [exposureText, setExposureText] = React.useState<ReadonlyArray<string>>(asText(FIRST_GUESS));
   const [suffix, setSuffix] = React.useState("");
+  const [source, setSource] = React.useState<FileSource>("generate");
+  const [filePath, setFilePath] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | undefined>(undefined);
   // The relay's defaults replace the first guess once they arrive, unless the owner typed already.
   const touched = React.useRef(false);
   React.useEffect(() => {
-    if (defaults === undefined || touched.current) return;
-    setStart(defaults.startSeconds.toFixed(2));
-    setStep(defaults.stepSeconds.toFixed(2));
-    setCount(String(defaults.count));
-  }, [defaults]);
-  const edit = (set: (next: string) => void) => (next: string): void => {
+    if (defaultExposures === undefined || touched.current) return;
+    setExposureText(asText(defaultExposures));
+  }, [defaultExposures]);
+  const editExposure = (index: number) => (next: string): void => {
     touched.current = true;
-    set(next);
+    setExposureText((current) => current.map((each, at) => (at === index ? next : each)));
   };
 
   const mixList: ReadonlyArray<Mix> = mixes.value?.mixes ?? [];
   const resinList = resins.value?.resins ?? [];
   const chosen = mixList.find((mix) => mix.id === mixId);
-  const startN = Number(start);
-  const stepN = Number(step);
-  const countN = Math.round(Number(count));
-  const countOk = Number.isInteger(countN) && countN >= 1 && countN <= zoneCount;
-  const exposures = Number.isFinite(startN) && Number.isFinite(stepN) && countOk ? exposuresOf(startN, stepN, countN) : [];
-  const exposuresOk = exposures.length > 0 && exposures.every((seconds) => seconds > 0);
-  const ready = chosen !== undefined && exposuresOk && !busy;
+  const exposures = exposureText.map((each) => Number(each));
+  const exposuresNote = exposuresProblem(exposures);
+  const exposuresOk = exposuresNote === undefined;
+  // Sliced files in the library that the relay can record (it takes their `/server/…` path).
+  const recordable = (library.value?.files ?? [])
+    .filter((file) => file.browserPath !== null && file.size > 0 && file.name.toLowerCase().endsWith(".goo"))
+    .sort((a, b) => b.modified - a.modified);
+  const filePathOk = source === "generate" || filePath.trim() !== "";
+  const ready = chosen !== undefined && exposuresOk && filePathOk && !busy;
 
-  const generate = (): void => {
-    if (chosen === undefined || !exposuresOk) return;
-    markTap("generate calibration");
+  const create = (): void => {
+    if (chosen === undefined || !exposuresOk || !filePathOk) return;
+    markTap(source === "generate" ? "generate calibration" : "record calibration");
     setBusy(true);
-    startCalibration(relayBase, { mixId: chosen.id, exposures, suffix: suffix.trim() })
+    const note = suffix.trim();
+    startCalibration(relayBase, {
+      mixId: chosen.id,
+      exposures,
+      ...(note === "" ? {} : { suffix: note }),
+      ...(source === "record" ? { filePath: filePath.trim() } : {}),
+    })
       .then((run) => {
         loadCatalog(relayBase, calibrationRunsRoute);
         props.navigation.replace("ServerResinCalibrationRun", { serverName, serverAddress, runId: run.id });
       })
       .catch((cause: unknown) => {
-        console.error("[calibration] starting the run failed", cause);
+        console.error("[calibration] adding the run failed", cause);
         setError(cause instanceof Error ? cause.message : String(cause));
       })
       .finally(() => setBusy(false));
@@ -98,43 +118,68 @@ export const CalibrationNewScreen = (props: Props): React.ReactElement => {
           )}
         </Step>
         <Step n={2} title="Zone exposures">
-          <View style={styles.triple}>
-            <View style={styles.third}>
-              <Input label="Zone 1 (s)" value={start} onChange={edit(setStart)} keyboard="decimal-pad" />
-            </View>
-            <View style={styles.third}>
-              <Input label="Step down (s)" value={step} onChange={edit(setStep)} keyboard="decimal-pad" />
-            </View>
-            <View style={styles.third}>
-              <Input label="Zones" value={count} onChange={edit(setCount)} keyboard="number-pad" note={`1 to ${zoneCount}`} />
-            </View>
+          <View style={styles.grid}>
+            {exposureText.map((value, index) => (
+              <View key={index} style={styles.cell}>
+                <Input label={`Zone ${index + 1} (s)`} value={value} onChange={editExposure(index)} keyboard="decimal-pad" />
+              </View>
+            ))}
           </View>
-          {exposuresOk ? (
-            <View style={styles.table}>
-              {exposures.map((seconds, index) => (
-                <Row key={index} label={`Zone ${index + 1}`} value={`${seconds.toFixed(2)} s`} last={index === exposures.length - 1} />
-              ))}
-            </View>
-          ) : (
-            <Note text="Every exposure must be above 0 s. Lower the step or the count." tone="bad" />
-          )}
-          <Text style={[styles.hint, { color: text.tertiaryLabel }]}>Zone 1 gets the highest exposure. The printer numbers its zones row by row from its top left. Each zone&apos;s exposure is set on the printer; the file holds zone 1&apos;s as its template.</Text>
+          {exposuresOk ? null : <Note text={exposuresNote} tone="bad" />}
+          <Text style={[styles.hint, { color: text.tertiaryLabel }]}>The printer runs its test from high to low: zone 1 gets the highest exposure, and each next zone gets a lower one. The printer numbers its zones row by row from its top left. Each zone&apos;s exposure is set on the printer; the file holds zone 1&apos;s as its template.</Text>
         </Step>
-        <Step n={3} title="Label suffix">
-          <Input label="Suffix" value={suffix} onChange={setSuffix} placeholder="SS" autoCapitalize="characters" note="Printed after the exposure on each piece. Short: a few letters." />
+        <Step n={3} title="Note">
+          <Input label="Note (optional)" value={suffix} onChange={setSuffix} placeholder="What this test tries" note="Kept with the run. It is not printed. Short: 12 characters at most." />
           {exposuresOk ? (
             <View style={styles.labels}>
-              {exposures.map((seconds, index) => (
+              {exposures.map((_, index) => (
                 <View key={index} style={styles.labelChip}>
-                  <Text style={[styles.labelText, { color: text.label }]}>{labelOf(index + 1, seconds, suffix)}</Text>
+                  <Text style={[styles.labelText, { color: text.label }]}>{labelOf(runId, index + 1)}</Text>
                 </View>
               ))}
             </View>
           ) : null}
+          <Text style={[styles.hint, { color: text.tertiaryLabel }]}>Each piece is printed with its label: the test id and its zone.</Text>
+        </Step>
+        <Step n={4} title="File">
+          <Choices<FileSource>
+            options={[
+              { value: "generate", label: "Generate it" },
+              { value: "record", label: "Record an existing file" },
+            ]}
+            value={source}
+            onChange={(next) => setSource(next ?? "generate")}
+          />
+          {source === "record" ? (
+            <>
+              {recordable.length > 0 ? (
+                <Choices
+                  label="Sliced file in the library"
+                  options={recordable.map((file) => ({ value: file.browserPath ?? file.path, label: file.name }))}
+                  value={recordable.some((file) => (file.browserPath ?? file.path) === filePath) ? filePath : undefined}
+                  onChange={(next) => setFilePath(next ?? "")}
+                  clearable
+                />
+              ) : (
+                <Note text={library.value === undefined ? "Reading the library…" : "The library has no sliced file."} />
+              )}
+              <Input label="Or its path" value={filePath} onChange={setFilePath} placeholder="/server/Library/goo/Calibration.goo" autoCapitalize="none" note="A /server/… library path, or the relay's local path to the file. The relay hashes the file and the run is ready at once." />
+            </>
+          ) : (
+            <Text style={[styles.hint, { color: text.tertiaryLabel }]}>The relay&apos;s generator writes the file. Your phone gets a note when it is ready.</Text>
+          )}
         </Step>
         {error !== undefined ? <Note text={error} tone="bad" /> : null}
-        <Button label={busy ? "Starting…" : "Generate the file"} icon="wand.and.stars" kind="primary" busy={busy} disabled={!ready} onPress={generate} style={styles.generate} />
-        <Text style={[styles.foot, { color: text.tertiaryLabel }]}>The relay&apos;s generator writes the file. Your phone gets a note when it is ready. Nothing goes to the printer until you press Upload on the run.</Text>
+        <Button
+          label={busy ? "Adding…" : source === "generate" ? "Generate the file" : "Record the run"}
+          icon={source === "generate" ? "wand.and.stars" : "doc.badge.plus"}
+          kind="primary"
+          busy={busy}
+          disabled={!ready}
+          onPress={create}
+          style={styles.create}
+        />
+        <Text style={[styles.foot, { color: text.tertiaryLabel }]}>Nothing goes to the printer until you press Upload on the run.</Text>
       </View>
     </ScrollView>
   );
@@ -144,12 +189,11 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   narrow: { width: "100%", maxWidth: 700, alignSelf: "center" },
   hint: { fontSize: 13, lineHeight: 18, marginTop: 4 },
-  triple: { flexDirection: "row", gap: 10 },
-  third: { flex: 1 },
-  table: { marginTop: 4 },
+  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: 10 },
+  cell: { flexBasis: "22%", flexGrow: 1 },
   labels: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
   labelChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: "rgba(127,127,127,0.14)" },
   labelText: { fontSize: 14, fontWeight: "600", fontVariant: ["tabular-nums"] },
-  generate: { marginTop: 8 },
+  create: { marginTop: 8 },
   foot: { fontSize: 12, lineHeight: 17, textAlign: "center", marginTop: 14, paddingHorizontal: 12 },
 });
