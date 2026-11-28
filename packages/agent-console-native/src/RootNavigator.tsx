@@ -72,6 +72,9 @@ import { PrintScreen } from "./printer/PrintScreen";
 import { RunScreen, RunsScreen } from "./printer/RunsScreen";
 import { PrinterNetworkScreen } from "./printer/PrinterNetworkScreen";
 import { SupportJobScreen, SupportJobsScreen } from "./printer/SupportJobsScreen";
+import { CalibrationScreen } from "./printer/CalibrationScreen";
+import { CalibrationNewScreen } from "./printer/CalibrationNewScreen";
+import { CalibrationRunScreen } from "./printer/CalibrationRunScreen";
 import { PrinterScreen } from "./PrinterScreen";
 import { serverById } from "./servers";
 import { ProcessOutputScreen } from "./ProcessOutputScreen";
@@ -165,6 +168,10 @@ export type RootStackParamList = {
   ServerPrinterHealth: { serverName: string; serverAddress: string };
   ServerPrinterNetwork: { serverName: string; serverAddress: string };
   ServerPrinterSettings: { serverName: string; serverAddress: string };
+  // Resin calibration: the runs, resins, and mixes; the new-run walk-through; one run with its file, setup steps, and results (printer/Calibration*.tsx).
+  ServerResinCalibration: { serverName: string; serverAddress: string };
+  ServerResinCalibrationNew: { serverName: string; serverAddress: string };
+  ServerResinCalibrationRun: { serverName: string; serverAddress: string; runId: string };
   // Support jobs: the relay-owned job list and one job's live progress + review (SupportJobsScreen).
   ServerSupportJobs: { serverName: string; serverAddress: string };
   ServerSupportJob: { serverName: string; serverAddress: string; jobId: string };
@@ -456,6 +463,9 @@ export const RootNavigator = (): React.ReactElement => {
         <Stack.Screen name="ServerPrinterHealth" component={PrinterHealthScreen} options={{ ...pageHeader, headerTitle: () => <HeaderTitlePill title="Details & Health" /> }} />
         <Stack.Screen name="ServerPrinterNetwork" component={PrinterNetworkScreen} options={{ ...pageHeader, headerTitle: () => <HeaderTitlePill title="Network" /> }} />
         <Stack.Screen name="ServerPrinterSettings" component={PrinterSettingsScreen} options={{ ...pageHeader, headerTitle: () => <HeaderTitlePill title="Settings" /> }} />
+        <Stack.Screen name="ServerResinCalibration" component={CalibrationScreen} options={{ ...largeTitleHeader, title: "Calibration" }} />
+        <Stack.Screen name="ServerResinCalibrationNew" component={CalibrationNewScreen} options={{ ...pageHeader, headerTitle: () => <HeaderTitlePill title="New Calibration" /> }} />
+        <Stack.Screen name="ServerResinCalibrationRun" component={CalibrationRunScreen} options={{ ...pageHeader, headerTitle: () => <HeaderTitlePill title="Calibration Run" /> }} />
         <Stack.Screen name="ServerSupportJobs" component={SupportJobsScreen} options={{ ...largeTitleHeader, title: "Engine & Jobs" }} />
         <Stack.Screen name="ServerSupportJob" component={SupportJobScreen} options={{ ...pageHeader, headerTitle: () => <HeaderTitlePill title="Support Job" /> }} />
         <Stack.Screen

@@ -70,6 +70,7 @@ const TINT = {
   head: "#FF375F",
   task: "#8E8E93",
   jobs: "#5856D6",
+  calibration: "#FFD60A",
 } as const;
 
 export const PrinterScreen = (props: Props): React.ReactElement => {
@@ -144,7 +145,7 @@ export const PrinterScreen = (props: Props): React.ReactElement => {
     });
   }, [navigation, name]);
 
-  const open = (route: "ServerPrinterHealth" | "ServerPrinterFiles" | "ServerPrinterCamera" | "ServerPrinterNetwork" | "ServerPrinterSettings" | "ServerResinRuns" | "ServerResinLibrary" | "ServerResinHistory" | "ServerSupportJobs" | "ServerPrint"): void => {
+  const open = (route: "ServerPrinterHealth" | "ServerPrinterFiles" | "ServerPrinterCamera" | "ServerPrinterNetwork" | "ServerPrinterSettings" | "ServerResinRuns" | "ServerResinLibrary" | "ServerResinHistory" | "ServerResinCalibration" | "ServerSupportJobs" | "ServerPrint"): void => {
       // Opens at once: the page reads what this page has loaded, and loads the rest itself.
       markTap(route);
       navigation.navigate(route, { serverName, serverAddress });
@@ -214,6 +215,7 @@ export const PrinterScreen = (props: Props): React.ReactElement => {
         onPress={() => (current === undefined ? undefined : openTask(current.task.id, `${current.project.name} · ${current.task.name}`))}
       />
       <ListRow icon="clock.arrow.circlepath" tint={TINT.history} title="Print history" detail="Every print, its outcome, and notes" value={countOf(history, (historyValue) => historyValue.prints.length)} onPress={() => open("ServerResinHistory")} />
+      <ListRow icon="dial.medium.fill" tint={TINT.calibration} title="Calibration" detail="Exposure tests per resin and mix, with results" onPress={() => open("ServerResinCalibration")} />
       <ListRow icon="cpu" tint={TINT.jobs} title="Engine & jobs" detail="Support jobs on the relay" last onPress={() => open("ServerSupportJobs")} />
       {catalogDown?.error !== undefined ? (
         <View style={styles.cardNote}>
