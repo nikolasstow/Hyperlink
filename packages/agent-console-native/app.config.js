@@ -31,7 +31,23 @@ const { appScheme, resolveVariant, slugify, variantIconFile } = require("./varia
  * across installs without their own bundle IDs + App Group, which they hardcode). */
 const EXTENSION_PLUGINS = new Set(["@bacons/apple-targets", "./plugins/withAppIntents.js"]);
 
-module.exports = ({ config }) => {
+/** `PRINTER_LIVE_ACTIVITY=0` → the printer Live Activity is off in this build. */
+const printerLiveActivity = process.env.PRINTER_LIVE_ACTIVITY !== "0";
+
+/** The config with the printer Live Activity switch written to Info.plist. */
+const withPrinterLiveActivity = (config) =>
+  printerLiveActivity
+    ? config
+    : {
+        ...config,
+        ios: {
+          ...config.ios,
+          infoPlist: { ...config.ios?.infoPlist, DAPrinterLiveActivity: false },
+        },
+      };
+
+module.exports = ({ config: baseConfig }) => {
+  const config = withPrinterLiveActivity(baseConfig);
   const variant = resolveVariant(__dirname);
   if (variant === undefined) return config;
 

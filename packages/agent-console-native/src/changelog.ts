@@ -23,6 +23,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
+    version: 18,
+    date: "2026-11-28",
+    title: "The dev build shows no printer Live Activity",
+    commits: ["feat/elegoo-printer-plugin: PRINTER_LIVE_ACTIVITY build flag"],
+    lines: [
+      "The Resin app now shows the printer Live Activity. The DoubleAgent dev build no longer shows it, so the print appears once on the Lock Screen.",
+      "The preview build of DoubleAgent still shows it.",
+    ],
+  },
+  {
     version: 17,
     date: "2026-11-26",
     title: "Paint how a model is supported",

@@ -33,12 +33,20 @@ enum PrinterActivityTokens {
   /// The app the relay knows (its `apnsBundleIds`). Variant builds send it too: their pushes use this topic, as before.
   static let bundleId = "com.nikolasstow.agentconsolenative"
 
+  /**
+   `false` on a build whose Info.plist sets `DAPrinterLiveActivity` to NO
+   (app.config.js writes it when the build runs with `PRINTER_LIVE_ACTIVITY=0`).
+   Such a build never observes or sends printer tokens, so the relay never
+   starts the printer Live Activity on it: another app on the phone shows it.
+   */
+  static let enabled: Bool = (Bundle.main.object(forInfoDictionaryKey: "DAPrinterLiveActivity") as? Bool) ?? true
+
   nonisolated(unsafe) private static var observing = false
   nonisolated(unsafe) private static var observed = Set<String>()
   private static let lock = NSLock()
 
   static func observe() {
-    guard #available(iOS 17.2, *) else { return }
+    guard enabled, #available(iOS 17.2, *) else { return }
     // NSLock is not recursive: release it before rescan(), whose follow() takes it again.
     // Holding it through rescan() deadlocked the main thread at launch when an activity was running.
     lock.lock()
@@ -70,7 +78,7 @@ enum PrinterActivityTokens {
    never delivered still reaches the relay.
    */
   static func rescan() {
-    guard #available(iOS 17.2, *) else { return }
+    guard enabled, #available(iOS 17.2, *) else { return }
     // The relay starts a new activity when the one it drives is not here (a reinstall ends them all).
     sendRunning()
     for activity in Activity<PrinterActivityAttributes>.activities {
@@ -87,6 +95,7 @@ enum PrinterActivityTokens {
   /// Tells the relay which printer activities this phone still has.
   @available(iOS 16.2, *)
   private static func sendRunning() {
+    guard enabled else { return }
     let taskIds = Activity<PrinterActivityAttributes>.activities.map { $0.attributes.taskId }
     guard
       let base = UserDefaults(suiteName: suite)?.string(forKey: relayKey),
@@ -172,6 +181,7 @@ enum PrinterActivityTokens {
   /// Posts in a background task, so iOS lets it finish after a background wake.
   private static func send(path: String, body: [String: String]) {
     guard
+      enabled,
       let base = UserDefaults(suiteName: suite)?.string(forKey: relayKey),
       let url = URL(string: base + path),
       let data = try? JSONSerialization.data(withJSONObject: body)
