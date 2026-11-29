@@ -11,8 +11,7 @@
         "resourceClass": "m-medium"
       },
       "env": {
-        "RNS_GAMMA_ENABLED": "1",
-        "PRINTER_LIVE_ACTIVITY": "0"
+        "RNS_GAMMA_ENABLED": "1"
       }
     },
     "preview": {

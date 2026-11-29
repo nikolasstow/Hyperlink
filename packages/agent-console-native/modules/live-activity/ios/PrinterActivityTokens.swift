@@ -34,12 +34,12 @@ enum PrinterActivityTokens {
   static let bundleId = "com.nikolasstow.agentconsolenative"
 
   /**
-   `false` on a build whose Info.plist sets `DAPrinterLiveActivity` to NO
-   (app.config.js writes it when the build runs with `PRINTER_LIVE_ACTIVITY=0`).
+   `true` only on a build whose Info.plist sets `DAPrinterLiveActivity` to YES
+   (app.config.js writes it when the build runs with `PRINTER_LIVE_ACTIVITY=1`).
    Such a build never observes or sends printer tokens, so the relay never
    starts the printer Live Activity on it: another app on the phone shows it.
    */
-  static let enabled: Bool = (Bundle.main.object(forInfoDictionaryKey: "DAPrinterLiveActivity") as? Bool) ?? true
+  static let enabled: Bool = (Bundle.main.object(forInfoDictionaryKey: "DAPrinterLiveActivity") as? Bool) ?? false
 
   nonisolated(unsafe) private static var observing = false
   nonisolated(unsafe) private static var observed = Set<String>()

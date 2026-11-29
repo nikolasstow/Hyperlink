@@ -25,6 +25,15 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
     version: 19,
     date: "2026-11-28",
+    title: "DoubleAgent shows no printer Live Activity",
+    commits: ["feat/elegoo-printer-plugin: printer Live Activity off by default"],
+    lines: [
+      "The Resin app shows the printer Live Activity. Every DoubleAgent build, preview included, now leaves it off, so the print appears once on the Lock Screen.",
+    ],
+  },
+  {
+    version: 19,
+    date: "2026-11-28",
     title: "Calibration runs with test ids",
     commits: ["saturn-uploader 465da23", "feat/elegoo-printer-plugin: calibration test ids and a record option"],
     lines: [
