@@ -38,6 +38,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
       "Your Print tap is the approval. If the plate is not marked, the app asks Is the plate empty? first.",
       "Approve for print, in a file's sheet, lets an agent start that file once the plate is empty.",
       "When a print ends, your phone gets a notification that the plate is not empty.",
+      "Until the relay has the print gate, the panel says so, and Print starts nothing. The first Print tap after the relay update connects this phone as the owner.",
     ],
   },
   {

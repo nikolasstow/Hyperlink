@@ -6,7 +6,7 @@
  */
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { agoOf, GateView, lastPrintFailed } from "./printGate";
+import { agoOf, GATE_NOT_DEPLOYED, gateProblemOf, GateView, lastPrintFailed } from "./printGate";
 
 const views = {
   "waiting": {
@@ -185,6 +185,11 @@ describe("print gate view", () => {
     const inUse = decode(views.inUse);
     expect(inUse.plate.state).toBe("in-use");
     expect(inUse.printing).toEqual({ name: "Pucker v9.goo", layer: 3, totalLayers: 900 });
+  });
+
+  it("says when the relay has no print gate", () => {
+    expect(gateProblemOf("This relay has no Resin catalog yet (HTTP 404). It needs a relay update.")).toBe(GATE_NOT_DEPLOYED);
+    expect(gateProblemOf("The relay answered HTTP 500")).toBe("The app cannot read the print gate: The relay answered HTTP 500");
   });
 
   it("says how long ago a print ended", () => {

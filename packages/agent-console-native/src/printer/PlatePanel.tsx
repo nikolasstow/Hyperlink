@@ -9,10 +9,12 @@
  * | A file is approved, the plate is not marked | Orange: "Ready to print — waiting for an empty plate", and the same button |
  * | A file is approved, the plate is empty | Green: "Ready to print", the file, and Withdraw |
  * | A print runs, or the plate is empty with nothing approved | One small line |
+ * | The app cannot read the gate (a relay from before the gate answers 404) | Orange: why, with no button |
  *
  * Also `askAndPrint`: the owner's Print tap. The tap is the approval. When
  * the plate is not marked, it asks "Is the plate empty?" (or, after a
- * failed print, "Is the printer ready?") first.
+ * failed print, "Is the printer ready?") first. On a relay with no gate it
+ * starts nothing and says so.
  *
  * @internal
  */
@@ -24,6 +26,8 @@ import { useTextColors, withAlpha } from "../theme";
 import {
   agoOf,
   clockOf,
+  GATE_NOT_DEPLOYED,
+  gateProblemOf,
   lastPrintFailed,
   type GateView,
   type PlateKind,
@@ -60,7 +64,19 @@ export const PlatePanel = (props: { readonly relayBase: string; readonly reachab
   );
   const [busy, setBusy] = React.useState(false);
   const view = gate.value;
-  if (view === undefined) return null;
+  // No gate state: say why (for example, a relay from before the gate), not nothing.
+  if (view === undefined) {
+    if (gate.error === undefined) return null;
+    return (
+      <View style={[styles.panel, { backgroundColor: withAlpha(palette.warn, 0.14), borderColor: palette.warn }]}>
+        <View style={styles.headRow}>
+          <SystemIcon name="exclamationmark.triangle.fill" size={22} color={palette.warn} weight="bold" />
+          <Text style={[styles.title, { color: palette.warn }]}>PRINT GATE NOT AVAILABLE</Text>
+        </View>
+        <Text style={[styles.body, { color: text.label }]}>{gateProblemOf(gate.error)}</Text>
+      </View>
+    );
+  }
 
   const failed = lastPrintFailed(view);
   const mark = (kind: PlateKind): void => {
@@ -201,8 +217,9 @@ export const askAndPrint = async (relayBase: string, path: string, name: string)
         { cancelable: true, onDismiss: () => resolve(false) },
       ),
     );
-  // An older relay with no print gate: the plain question, as before.
-  if (view === undefined || view.plate.state === "empty") {
+  // A relay from before the gate would start the print with no gate: refuse it here.
+  if (view === undefined) throw new Error(GATE_NOT_DEPLOYED);
+  if (view.plate.state === "empty") {
     const go = await ask(
       `Print ${name}?`,
       "The vat must have enough resin. The print starts from the first layer.",

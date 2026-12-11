@@ -85,6 +85,20 @@ export const clockOf = (at: number): string =>
     { hour: "2-digit", minute: "2-digit" },
   );
 
+/** What the app says when the relay has no print gate (a relay from before the gate). */
+export const GATE_NOT_DEPLOYED =
+  "The print gate is not on the relay yet. The app starts no print until the relay update.";
+
+/**
+ * What the plate panel says when it cannot read the gate. A relay without the
+ * gate answers 404 with no JSON, and the catalog store says "(HTTP 404)"
+ * (resinApi.ts `readCatalog`).
+ */
+export const gateProblemOf = (error: string): string =>
+  error.includes("(HTTP 404)")
+    ? GATE_NOT_DEPLOYED
+    : `The app cannot read the print gate: ${error}`;
+
 /** How long ago `at` was, as "12 min ago" or "7 h ago". */
 export const agoOf = (at: number, now: number): string => {
   const minutes = Math.max(0, Math.round((now - at) / 60_000));

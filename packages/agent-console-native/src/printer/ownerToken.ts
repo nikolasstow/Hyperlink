@@ -19,6 +19,7 @@ import { SecretStore } from "../auth/SecretStore";
 import { keychain } from "../auth/secretStoreNative";
 import { authedFetch, originOf } from "../auth/serverTokens";
 import { deviceInfo } from "../deviceName";
+import { GATE_NOT_DEPLOYED } from "./printGate";
 
 /** The header that carries the owner token. */
 export const OWNER_HEADER = "X-Owner-Token";
@@ -93,6 +94,8 @@ const enroll = async (relayBase: string, token: string): Promise<void> => {
       }),
     },
   );
+  // A relay from before the gate has no such route.
+  if (response.status === 404) throw new Error(GATE_NOT_DEPLOYED);
   if (!response.ok) throw new Error(await reasonOf(response));
 };
 
