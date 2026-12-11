@@ -63,7 +63,8 @@ import { RESIN_SWATCHES, setModelColor, useModelColor } from "./modelColor";
 import { fmtDuration, settingsCells } from "./printerFormat";
 import { usePrintRunning } from "./printerPageLink";
 import { usePrintModel, type ModelSource } from "./printModel";
-import { fetchFileInfo, fetchPrintHeader, printFile, printPreviewUrl, type PrintHeader } from "./relayApi";
+import { fetchFileInfo, fetchPrintHeader, printPreviewUrl, type PrintHeader } from "./relayApi";
+import { askAndPrint } from "./PlatePanel";
 import { usePalette } from "./ui";
 import { authedSource } from "../auth/serverTokens";
 
@@ -131,19 +132,16 @@ export const GooViewerScreen = (props: Props): React.ReactElement => {
   const onPrinter = path !== undefined && (path.startsWith("/local/") || path.startsWith("/usb/"));
   const running = usePrintRunning(relayBase);
   const canPrint = onPrinter && running === false;
+  // The owner's Print tap is the approval; it asks "Is the plate empty?" when the plate is not marked (PlatePanel.tsx).
   const print = (): void => {
     if (path === undefined || !canPrint) return;
-    Alert.alert(`Print ${title}?`, "The printer starts from the first layer.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Print",
-        onPress: () => {
-          printFile(relayBase, path)
-            .then(() => showToast({ message: `Printing ${title}` }))
-            .catch((cause: unknown) => showToast({ message: cause instanceof Error ? cause.message : String(cause) }));
-        },
-      },
-    ]);
+    askAndPrint(
+      relayBase,
+      path,
+      title,
+    )
+      .then((started) => (started ? showToast({ message: `Printing ${title}` }) : undefined))
+      .catch((cause: unknown) => Alert.alert("The print did not start", cause instanceof Error ? cause.message : String(cause)));
   };
 
   const cropMm =

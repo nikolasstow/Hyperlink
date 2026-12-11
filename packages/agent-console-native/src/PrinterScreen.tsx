@@ -4,6 +4,8 @@
  * 5197). It opens from the server's page, under Services.
  *
  * - The header: the printer's name, and its state in a glass pill.
+ * - The plate panel (printer/PlatePanel.tsx): large and red when a print
+ *   ended and the plate is not marked empty, so the owner cannot miss it.
  * - The print summary: a live thumbnail of the current layer, and the
  *   print's file, layer, progress, time left, end time, and settings. A tap
  *   opens the print page (printer/PrintScreen.tsx).
@@ -40,6 +42,7 @@ import { activeLine, describeFile, fmtShortDate, OUTCOME_LABEL, outcomeKindOf } 
 import { isPrinting, layerIndexOf, PHASE_EXPOSING, PHASE_PAUSED } from "./printer/sdcp";
 import { CatalogProblem, Card, Chip, Dot, LCD, ListRow, toneColor, usePalette } from "./printer/ui";
 import { usePrinterLink, type PrinterLink } from "./printer/usePrinterLink";
+import { PlatePanel } from "./printer/PlatePanel";
 import { authedSource } from "./auth/serverTokens";
 import type { RootStackParamList } from "./RootNavigator";
 import { SystemIcon } from "./SystemIcon";
@@ -231,6 +234,10 @@ export const PrinterScreen = (props: Props): React.ReactElement => {
           <ActivityIndicator style={styles.loading} />
         ) : (
           <View style={styles.narrow}>
+            <PlatePanel
+              relayBase={printer.relayBase}
+              reachable={printer.relayReachable}
+            />
             <PrintSummary printer={printer} onPress={() => open("ServerPrint")} />
             {wide ? (
               <View style={styles.columns}>

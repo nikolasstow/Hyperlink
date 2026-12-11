@@ -23,7 +23,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
   {
-    version: 19,
+    version: 21,
+    date: "2026-12-10",
+    title: "No print starts without you",
+    commits: [
+      "saturn-uploader f5805f2 (feat/print-gate): the print gate",
+      "feat/print-gate-app: the plate panel and the owner's Print tap",
+    ],
+    lines: [
+      "The relay starts no print until you approve the file and mark the plate empty. Agents can see both states, and cannot set them.",
+      "When a print ends, a large red panel at the top of the printer page says the plate is not empty and how long ago the print ended. Remove the print, then tap Plate is empty.",
+      "After a failed or stopped print, the panel gives the reason. Clear the error on the printer display, then tap Printer is ready.",
+      "When you approved a file and the plate is not marked, the panel says Ready to print — waiting for an empty plate.",
+      "Your Print tap is the approval. If the plate is not marked, the app asks Is the plate empty? first.",
+      "Approve for print, in a file's sheet, lets an agent start that file once the plate is empty.",
+      "When a print ends, your phone gets a notification that the plate is not empty.",
+    ],
+  },
+  {
+    // Was a second version 19; the changelog test needs each version once.
+    version: 20,
     date: "2026-11-28",
     title: "DoubleAgent shows no printer Live Activity",
     commits: ["feat/elegoo-printer-plugin: printer Live Activity off by default"],

@@ -30,7 +30,9 @@ import type { RootStackParamList } from "../RootNavigator";
 import { SystemIcon } from "../SystemIcon";
 import { useTextColors, withAlpha } from "../theme";
 import { isPrintableName, settingsCells } from "./printerFormat";
-import { cancelUpload, fetchFileInfo, fetchUploads, printFile, startUpload, UploadCancelled, UploadRefused, type PrintHeader, type UploadJob, type UploadStage } from "./relayApi";
+import { cancelUpload, fetchFileInfo, fetchUploads, startUpload, UploadCancelled, UploadRefused, type PrintHeader, type UploadJob, type UploadStage } from "./relayApi";
+import { askAndPrint } from "./PlatePanel";
+import { approveFile } from "./printGateApi";
 import { Button, Card, Cells, LCD, usePalette } from "./ui";
 import { viewerFor } from "../viewers/fileViewers";
 import { authedSource } from "../auth/serverTokens";
@@ -377,25 +379,36 @@ const FileSheet = (props: { readonly file: OpenFile | undefined; readonly relayB
   }, [file, props.relayBase]);
 
   const canPrint = file !== undefined && isPrinterFile(file.path) && isPrintableName(file.name) && !props.printRunning;
+  // The owner's Print tap is the approval; it asks "Is the plate empty?" when the plate is not marked (PlatePanel.tsx).
   const print = (): void => {
     if (file === undefined) return;
-    Alert.alert(`Print ${file.name}?`, "Make sure the build plate is clean and the vat has enough resin. The print starts from the first layer.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Print",
-        onPress: () => {
-          setStarting(true);
-          printFile(props.relayBase, file.path)
-            .then(() => {
-              showToast({ message: `Printing ${file.name}.` });
-              props.onPrinted();
-              props.onClose();
-            })
-            .catch((cause: unknown) => Alert.alert("The print did not start", messageOf(cause)))
-            .finally(() => setStarting(false));
-        },
-      },
-    ]);
+    setStarting(true);
+    askAndPrint(
+      props.relayBase,
+      file.path,
+      file.name,
+    )
+      .then((started) => {
+        if (!started) return;
+        showToast({ message: `Printing ${file.name}.` });
+        props.onPrinted();
+        props.onClose();
+      })
+      .catch((cause: unknown) => Alert.alert("The print did not start", messageOf(cause)))
+      .finally(() => setStarting(false));
+  };
+  // Approves the file for the next print without starting it: an agent can start it once the plate is empty.
+  const [approving, setApproving] = React.useState(false);
+  const approve = (): void => {
+    if (file === undefined) return;
+    setApproving(true);
+    approveFile(
+      props.relayBase,
+      file.path,
+    )
+      .then(() => showToast({ message: `Approved ${file.name} for print.` }))
+      .catch((cause: unknown) => Alert.alert("Not approved", messageOf(cause)))
+      .finally(() => setApproving(false));
   };
 
   const where = file === undefined ? "" : file.printing ? "PRINTING NOW" : file.path.startsWith("/usb/") ? "ON THE USB DRIVE" : file.path.startsWith("/server/") ? "ON THE HOME SERVER" : "ON THE PRINTER";
@@ -412,6 +425,15 @@ const FileSheet = (props: { readonly file: OpenFile | undefined; readonly relayB
         </View>
         {file !== undefined && isPrinterFile(file.path) && isPrintableName(file.name) ? (
           <Button label={props.printRunning ? "A print is running" : "Print"} icon="printer.fill" kind="primary" busy={starting} disabled={!canPrint} onPress={print} style={styles.sheetPrint} />
+        ) : null}
+        {file !== undefined && isPrintableName(file.name) && (isPrinterFile(file.path) || file.path.startsWith("/server/")) ? (
+          <Button
+            label="Approve for print"
+            icon="checkmark.seal.fill"
+            busy={approving}
+            onPress={approve}
+            style={styles.sheetPrint}
+          />
         ) : null}
         {!goo ? (
           <Text style={[styles.empty, { color: text.secondaryLabel }]}>Details are shown for .goo files.</Text>
